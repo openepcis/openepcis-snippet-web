@@ -1,6 +1,4 @@
+// EPCIS 2.0 needs the prefix on every extension name, gs1 names included
 export function extensionPropertyKey(prefix: string, localName: string): string {
-  if (prefix === "gs1" && localName !== "masterDataAvailableFor") {
-    return localName;
-  }
   return `${prefix}:${localName}`;
 }
