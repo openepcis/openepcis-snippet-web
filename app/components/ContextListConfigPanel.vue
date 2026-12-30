@@ -162,18 +162,19 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
-import { DEFAULT_EPCIS_VERSION, epcisContextUrl } from "~/data/epcis-version";
+import { epcisContextUrl, type EpcisVersion } from "~/data/epcis-version";
 import type { ContextListConfig } from "~/types/profile";
 
 const props = defineProps<{
   contextListConfig?: ContextListConfig;
+  epcisVersion: EpcisVersion;
 }>();
 
 const emit = defineEmits<{
   (e: "update:contextListConfig", value: ContextListConfig): void;
 }>();
 
-const contextUrl = epcisContextUrl(DEFAULT_EPCIS_VERSION);
+const contextUrl = epcisContextUrl(props.epcisVersion);
 
 // Suggested context URIs
 const suggestions = [{ label: "EPCIS", uri: contextUrl }];

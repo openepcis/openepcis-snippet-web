@@ -6,17 +6,15 @@ const RELEASES = {
 
 export type EpcisVersion = keyof typeof RELEASES;
 
+// All versions, oldest first
+export const EPCIS_VERSIONS = Object.keys(RELEASES) as EpcisVersion[];
+
 // The live version. Change it to "2.1" once GS1 has released EPCIS 2.1
 export const DEFAULT_EPCIS_VERSION: EpcisVersion = "2.0";
 
 // True for the version "since" and every later one
-export const isSince = (
-  version: EpcisVersion,
-  since: EpcisVersion,
-): boolean => {
-  const versions = Object.keys(RELEASES);
-  return versions.indexOf(version) >= versions.indexOf(since);
-};
+export const isSince = (version: EpcisVersion, since: EpcisVersion): boolean =>
+  EPCIS_VERSIONS.indexOf(version) >= EPCIS_VERSIONS.indexOf(since);
 
 // GS1 link of the live version has no number, every other version has one
 const gs1Url = (version: EpcisVersion, file: string): string => {

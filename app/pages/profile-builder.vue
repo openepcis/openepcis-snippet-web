@@ -13,8 +13,8 @@
     <div
       class="w-full flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:justify-between"
     >
-      <!-- Profile Name Input and Schema Target Toggle -->
-      <div class="flex items-center gap-4 flex-shrink-0">
+      <!-- Profile Name Input, EPCIS Version and Schema Target Toggle -->
+      <div class="flex flex-wrap items-center gap-4">
         <UInput
           v-model="profileName"
           placeholder="Profile name (optional)"
@@ -22,6 +22,23 @@
           size="sm"
           color="secondary"
         />
+
+        <!-- EPCIS Version Toggle -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-gray-500 dark:text-gray-400">EPCIS:</span>
+          <div class="inline-flex space-x-2">
+            <UButton
+              v-for="version in EPCIS_VERSIONS"
+              :key="version"
+              size="sm"
+              :color="epcisVersion === version ? 'secondary' : 'neutral'"
+              :variant="epcisVersion === version ? 'solid' : 'outline'"
+              @click="changeEpcisVersion(version)"
+            >
+              {{ version }}
+            </UButton>
+          </div>
+        </div>
 
         <!-- Schema Target Toggle -->
         <div class="flex items-center gap-2">
@@ -326,6 +343,7 @@
       :available-fields="modalAvailableFields"
       :configured-field-ids="configuredFieldIds"
       :editing-field="editingField"
+      :epcis-version="epcisVersion"
       @save="handleSaveField"
     />
   </div>
@@ -395,7 +413,13 @@ import type {
   StringConstraintConfig,
 } from "~/types/profile";
 import { getEpcisFields } from "~/data/epcis-fields";
-import { DEFAULT_EPCIS_VERSION, epcisSchemaUrl } from "~/data/epcis-version";
+import {
+  DEFAULT_EPCIS_VERSION,
+  EPCIS_VERSIONS,
+  epcisContextUrl,
+  epcisSchemaUrl,
+  type EpcisVersion,
+} from "~/data/epcis-version";
 import { useGitHubEpcIdentifiers } from "~/composables/useGitHubEpcIdentifiers";
 import { epcisDimensions } from "~/data/epcis-dimensions";
 
@@ -412,10 +436,11 @@ onMounted(async () => {
   await Promise.all([fetchIdentifiers(), fetchClassLevelIdentifiers()]);
 });
 
-// All available EPCIS fields (loaded from external file)
-const allFields = ref<ProfileFieldConfig[]>(
-  getEpcisFields(DEFAULT_EPCIS_VERSION),
-);
+// EPCIS version of the profile
+const epcisVersion = ref<EpcisVersion>(DEFAULT_EPCIS_VERSION);
+
+// All EPCIS fields of the chosen version (loaded from external file)
+const allFields = computed(() => getEpcisFields(epcisVersion.value));
 
 // Configured fields (fields that user has added)
 const configuredFields = ref<ProfileFieldConfig[]>([]);
@@ -1923,7 +1948,7 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
   // Build allOf array
   const allOfItems: Array<Record<string, unknown>> = [
     {
-      $ref: epcisSchemaUrl(DEFAULT_EPCIS_VERSION),
+      $ref: epcisSchemaUrl(epcisVersion.value),
     },
   ];
 
@@ -2012,7 +2037,7 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       allOf: [
         {
-          $ref: epcisSchemaUrl(DEFAULT_EPCIS_VERSION),
+          $ref: epcisSchemaUrl(epcisVersion.value),
         },
         {
           type: "object",
@@ -2504,6 +2529,68 @@ const removeField = (fieldId: string) => {
   );
 };
 
+// Removes the values that the chosen EPCIS version does not have and tells the user
+const removeUnknownValues = () => {
+  const removed = new Set<string>();
+
+  for (const field of configuredFields.value) {
+    const options = allFields.value.find((f) => f.id === field.id)?.options;
+    if (!options?.length) continue;
+
+    const keepKnown = (values: string[] = []) =>
+      values.filter((value) => {
+        const known = options.some((option) => option.value === value);
+        if (!known) removed.add(`${field.label}: ${value}`);
+        return known;
+      });
+
+    field.options = options;
+    field.selectedValues = keepKnown(field.selectedValues);
+
+    const { enumConfig, persistentDispositionConfig } = field;
+    const typeConfig = field.bizTransactionConfig ?? field.sourceDestListConfig;
+    if (enumConfig) {
+      enumConfig.selectedValues = keepKnown(enumConfig.selectedValues);
+    }
+    if (typeConfig) {
+      typeConfig.selectedTypes = keepKnown(typeConfig.selectedTypes);
+    }
+    if (persistentDispositionConfig) {
+      persistentDispositionConfig.setSelectedValues = keepKnown(
+        persistentDispositionConfig.setSelectedValues,
+      );
+      persistentDispositionConfig.unsetSelectedValues = keepKnown(
+        persistentDispositionConfig.unsetSelectedValues,
+      );
+    }
+  }
+
+  if (removed.size > 0) {
+    toast.add({
+      title: `Removed, not part of EPCIS ${epcisVersion.value}`,
+      description: [...removed].join(", "),
+      color: "warning",
+      duration: 15000,
+    });
+  }
+};
+
+const changeEpcisVersion = (version: EpcisVersion) => {
+  const oldContextUrl = epcisContextUrl(epcisVersion.value);
+  epcisVersion.value = version;
+
+  // The GS1 context link follows the version
+  for (const { contextListConfig } of configuredFields.value) {
+    if (contextListConfig) {
+      contextListConfig.requiredContexts =
+        contextListConfig.requiredContexts.map((uri) =>
+          uri === oldContextUrl ? epcisContextUrl(version) : uri,
+        );
+    }
+  }
+  removeUnknownValues();
+};
+
 const resetAll = () => {
   configuredFields.value = [];
   profileName.value = "";
@@ -2515,6 +2602,7 @@ const exportProfile = () => {
   const exportData: ProfileExport = {
     version: "1.0.0",
     exportedAt: new Date().toISOString(),
+    epcisVersion: epcisVersion.value,
     profileName: profileName.value || undefined,
     configuredFields: configuredFields.value,
   };
@@ -2552,7 +2640,14 @@ const importProfile = async (event: Event) => {
       throw new Error("Invalid profile format");
     }
 
+    // Profiles saved before EPCIS 2.1 have no version, they are 2.0
+    const version = data.epcisVersion ?? "2.0";
+    if (!EPCIS_VERSIONS.includes(version)) {
+      throw new Error("Unknown EPCIS version");
+    }
+
     // Import the data
+    epcisVersion.value = version;
     configuredFields.value = data.configuredFields;
     if (data.profileName) {
       profileName.value = data.profileName;
@@ -2567,6 +2662,7 @@ const importProfile = async (event: Event) => {
       description: `Successfully imported ${data.configuredFields.length} field${data.configuredFields.length !== 1 ? "s" : ""}`,
       color: "success",
     });
+    removeUnknownValues();
   } catch (error) {
     toast.add({
       title: "Import Failed",

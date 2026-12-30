@@ -443,6 +443,7 @@ export interface GeneratedJsonSchema {
 export interface ProfileExport {
   version: string; // Format version for future compatibility
   exportedAt: string; // ISO 8601 timestamp
+  epcisVersion?: EpcisVersion; // Missing in profiles saved before EPCIS 2.1
   profileName?: string; // Optional profile name
   configuredFields: ProfileFieldConfig[]; // All user-configured fields
   importedSchemas?: Array<{

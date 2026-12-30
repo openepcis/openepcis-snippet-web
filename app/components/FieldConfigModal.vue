@@ -266,6 +266,7 @@
           <div v-else-if="isContextListField">
             <ContextListConfigPanel
               :context-list-config="contextListConfig"
+              :epcis-version="epcisVersion"
               @update:context-list-config="updateContextListConfig"
             />
           </div>
@@ -424,6 +425,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
+import type { EpcisVersion } from "~/data/epcis-version";
 import type { ProfileFieldConfig, LocationConfig, EnumOrCustomConfig, BizTransactionListConfig, SourceDestListConfig, PersistentDispositionConfig, UriFieldConfig, UriArrayConfig, QuantityListConfig, EpcListFieldConfig, SingleEpcFieldConfig, SensorElementConfig, ExtensionConfig, ContextListConfig, StringConstraintConfig } from "~/types/profile";
 
 // Props
@@ -432,6 +434,7 @@ const props = defineProps<{
   availableFields: ProfileFieldConfig[];
   configuredFieldIds: string[];
   editingField?: ProfileFieldConfig | null;
+  epcisVersion: EpcisVersion;
 }>();
 
 // Emits
