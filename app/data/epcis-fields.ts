@@ -543,7 +543,6 @@ const bizStepField: ProfileFieldConfig = {
     { label: "Replacing", value: "replacing" },
     { label: "Reserving", value: "reserving" },
     { label: "Retail Selling", value: "retail_selling" },
-    { label: "Returning", value: "returning" },
     { label: "Sampling", value: "sampling" },
     { label: "Sensor Reporting", value: "sensor_reporting" },
     { label: "Shipping", value: "shipping" },
