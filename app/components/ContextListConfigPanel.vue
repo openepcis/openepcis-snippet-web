@@ -45,7 +45,7 @@
       <div class="flex gap-2">
         <UInput
           v-model="newContextUri"
-          placeholder="https://ref.gs1.org/standards/epcis/epcis-context.jsonld"
+          :placeholder="contextUrl"
           class="flex-1 font-mono text-sm"
           @keydown.enter="addContext"
         />
@@ -162,6 +162,7 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
+import { DEFAULT_EPCIS_VERSION, epcisContextUrl } from "~/data/epcis-version";
 import type { ContextListConfig } from "~/types/profile";
 
 const props = defineProps<{
@@ -172,13 +173,10 @@ const emit = defineEmits<{
   (e: "update:contextListConfig", value: ContextListConfig): void;
 }>();
 
+const contextUrl = epcisContextUrl(DEFAULT_EPCIS_VERSION);
+
 // Suggested context URIs
-const suggestions = [
-  {
-    label: "EPCIS",
-    uri: "https://ref.gs1.org/standards/epcis/epcis-context.jsonld",
-  },
-];
+const suggestions = [{ label: "EPCIS", uri: contextUrl }];
 
 // Local state
 const newContextUri = ref("");

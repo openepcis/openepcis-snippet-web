@@ -395,6 +395,7 @@ import type {
   StringConstraintConfig,
 } from "~/types/profile";
 import { getEpcisFields } from "~/data/epcis-fields";
+import { DEFAULT_EPCIS_VERSION, epcisSchemaUrl } from "~/data/epcis-version";
 import { useGitHubEpcIdentifiers } from "~/composables/useGitHubEpcIdentifiers";
 import { epcisDimensions } from "~/data/epcis-dimensions";
 
@@ -1920,7 +1921,7 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
   // Build allOf array
   const allOfItems: Array<Record<string, unknown>> = [
     {
-      $ref: "https://ref.gs1.org/standards/epcis/epcis-json-schema.json",
+      $ref: epcisSchemaUrl(DEFAULT_EPCIS_VERSION),
     },
   ];
 
@@ -2009,7 +2010,7 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       allOf: [
         {
-          $ref: "https://ref.gs1.org/standards/epcis/epcis-json-schema.json",
+          $ref: epcisSchemaUrl(DEFAULT_EPCIS_VERSION),
         },
         {
           type: "object",
