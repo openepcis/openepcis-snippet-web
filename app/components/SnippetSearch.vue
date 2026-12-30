@@ -50,14 +50,14 @@
           >
             <h4
               class="font-medium text-gray-900 dark:text-gray-100 text-sm"
-              v-html="suggestion.highlight?.title || suggestion.title"
-            />
+            >
+              {{ suggestion.title }}
+            </h4>
             <p
               class="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2"
-              v-html="
-                suggestion.highlight?.description || suggestion.description
-              "
-            />
+            >
+              {{ suggestion.description }}
+            </p>
           </div>
         </div>
       </div>

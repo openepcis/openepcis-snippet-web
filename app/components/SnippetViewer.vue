@@ -28,7 +28,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <UBadge size="sm" color="secondary" variant="soft">
           <UIcon name="i-heroicons-document-text" class="w-3.5 h-3.5 mr-1" />
-          <span v-html="displayTitle" />
+          <span>{{ snippet.title }}</span>
         </UBadge>
 
         <UBadge v-if="schemaVersion" size="sm" color="neutral" variant="soft">
@@ -41,8 +41,8 @@
         </UBadge>
 
         <a
-          v-if="snippet.$id"
-          :href="snippet.$id"
+          v-if="snippetLink"
+          :href="snippetLink"
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 font-mono transition-colors"
@@ -74,17 +74,10 @@ const props = defineProps<{
   snippet?: Snippet;
 }>();
 
-// Computed properties for display title and description
-const displayTitle = computed(() => {
-  if (!props.snippet) return "";
-  // Use highlight title if available, otherwise use original title
-  return props.snippet.highlight?.title || props.snippet.title;
-});
-
-const displayDescription = computed(() => {
-  if (!props.snippet) return "";
-  // Use highlight description if available, otherwise use original description
-  return props.snippet.highlight?.description || props.snippet.description;
+// Only web addresses become a link, never "javascript:" or similar
+const snippetLink = computed(() => {
+  const id = props.snippet?.$id ?? "";
+  return /^https?:\/\//i.test(id) ? id : undefined;
 });
 
 // Format the date from createdAt field

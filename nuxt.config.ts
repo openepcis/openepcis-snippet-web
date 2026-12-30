@@ -30,6 +30,23 @@ export default defineNuxtConfig({
     defaultLocale: "en",
   },
 
+  // Security headers for every page and file
+  routeRules: {
+    "/**": {
+      headers: {
+        // Browsers remember for one year to use only HTTPS, each visit renews it
+        "Strict-Transport-Security": "max-age=31536000",
+        // Browsers must trust our content type and not guess it
+        "X-Content-Type-Options": "nosniff",
+        // Other sites only see our domain, not the full page address
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        // No framing by other sites, no plugins, no foreign base address
+        "Content-Security-Policy":
+          "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+      },
+    },
+  },
+
   // Nuxt UI Prefix
   ui: {
     colorMode: true,
