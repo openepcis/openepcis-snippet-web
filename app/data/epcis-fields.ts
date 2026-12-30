@@ -1,4 +1,4 @@
-import { isSince, type EpcisVersion } from "~/data/epcis-version";
+import { isInVersion, type EpcisVersion } from "~/data/epcis-version";
 import type { FieldOption, ProfileFieldConfig } from "~/types/profile";
 
 /**
@@ -946,9 +946,7 @@ const allEpcisFields: ProfileFieldConfig[] = [
 export const getEpcisFields = (version: EpcisVersion): ProfileFieldConfig[] => {
   return allEpcisFields.map((field) => ({
     ...field,
-    options: field.options.filter(
-      (option) => !option.since || isSince(version, option.since),
-    ),
+    options: field.options.filter((option) => isInVersion(option, version)),
     selectedValues: [],
     // Handle epcConfig for epcList fields (with array count reset)
     epcConfig: field.epcConfig

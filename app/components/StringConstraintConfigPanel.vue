@@ -198,11 +198,13 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
+import type { EpcisVersion } from "~/data/epcis-version";
 import type { StringConstraintConfig } from "~/types/profile";
 
 const props = defineProps<{
   stringConstraintConfig?: StringConstraintConfig;
   fieldSchemaKey?: string;
+  epcisVersion: EpcisVersion;
 }>();
 
 const emit = defineEmits<{
@@ -220,7 +222,7 @@ const modeOptions = [
 // Context-specific suggestions based on field
 const exactSuggestions = computed<string[]>(() => {
   if (props.fieldSchemaKey === "schemaVersion") {
-    return ["2.0", "2.1"];
+    return [props.epcisVersion];
   }
   if (props.fieldSchemaKey === "type") {
     return ["EPCISDocument"];

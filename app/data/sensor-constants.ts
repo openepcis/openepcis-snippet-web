@@ -1,3 +1,4 @@
+import type { EpcisVersion } from "~/data/epcis-version";
 import type { SensorMetadataConfig, SensorReportConfig } from "~/types/profile";
 
 /**
@@ -209,6 +210,8 @@ export const reportFields: Array<{
   fieldName: string;
   label: string;
   type: SensorReportFieldType;
+  // First EPCIS version without this field
+  removedIn?: EpcisVersion;
 }> = [
   {
     key: "includeType",
@@ -251,6 +254,7 @@ export const reportFields: Array<{
     fieldName: "bizRules",
     label: "bizRules",
     type: "uri",
+    removedIn: "2.1",
   },
   { key: "includeTime", fieldName: "time", label: "time", type: "dateTime" },
   {

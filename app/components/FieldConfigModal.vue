@@ -179,6 +179,7 @@
           <div v-else-if="isSensorElementField">
             <SensorElementConfigPanel
               :sensor-element-config="sensorElementConfig"
+              :epcis-version="epcisVersion"
               @update:sensor-element-config="updateSensorElementConfig"
             />
           </div>
@@ -276,6 +277,7 @@
             <StringConstraintConfigPanel
               :string-constraint-config="stringConstraintConfig"
               :field-schema-key="selectedFieldConfig?.schemaKey"
+              :epcis-version="epcisVersion"
               @update:string-constraint-config="updateStringConstraintConfig"
             />
           </div>

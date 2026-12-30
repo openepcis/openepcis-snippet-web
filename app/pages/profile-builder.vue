@@ -418,8 +418,11 @@ import {
   EPCIS_VERSIONS,
   epcisContextUrl,
   epcisSchemaUrl,
+  isInVersion,
+  isSince,
   type EpcisVersion,
 } from "~/data/epcis-version";
+import { reportFields } from "~/data/sensor-constants";
 import { useGitHubEpcIdentifiers } from "~/composables/useGitHubEpcIdentifiers";
 import { epcisDimensions } from "~/data/epcis-dimensions";
 
@@ -2008,6 +2011,14 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
       }
     }
 
+    // From EPCIS 2.1 on, a document profile always checks the schemaVersion
+    if (isSince(epcisVersion.value, "2.1")) {
+      docProperties["schemaVersion"] = { const: epcisVersion.value };
+      if (!docRequired.includes("schemaVersion")) {
+        docRequired.push("schemaVersion");
+      }
+    }
+
     // Auto-inject @context constraints from extension namespaces if not explicitly configured
     if (extensionNamespaces.length > 0 && !docProperties["@context"]) {
       const autoContextConfig: ContextListConfig = {
@@ -2534,6 +2545,14 @@ const removeUnknownValues = () => {
   const removed = new Set<string>();
 
   for (const field of configuredFields.value) {
+    const reportConfig = field.sensorElementConfig?.sensorReportConfig;
+    for (const f of reportFields) {
+      if (reportConfig?.[f.key] && !isInVersion(f, epcisVersion.value)) {
+        Object.assign(reportConfig, { [f.key]: false });
+        removed.add(`sensorReport: ${f.fieldName}`);
+      }
+    }
+
     const options = allFields.value.find((f) => f.id === field.id)?.options;
     if (!options?.length) continue;
 
@@ -2576,11 +2595,19 @@ const removeUnknownValues = () => {
 };
 
 const changeEpcisVersion = (version: EpcisVersion) => {
-  const oldContextUrl = epcisContextUrl(epcisVersion.value);
+  const oldVersion = epcisVersion.value;
+  const oldContextUrl = epcisContextUrl(oldVersion);
   epcisVersion.value = version;
 
-  // The GS1 context link follows the version
-  for (const { contextListConfig } of configuredFields.value) {
+  // The GS1 context link and the schemaVersion follow the version
+  for (const field of configuredFields.value) {
+    const { contextListConfig, stringConstraintConfig } = field;
+    if (
+      field.schemaKey === "schemaVersion" &&
+      stringConstraintConfig?.exactValue === oldVersion
+    ) {
+      stringConstraintConfig.exactValue = version;
+    }
     if (contextListConfig) {
       contextListConfig.requiredContexts =
         contextListConfig.requiredContexts.map((uri) =>

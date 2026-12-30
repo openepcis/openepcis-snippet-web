@@ -16,6 +16,14 @@ export const DEFAULT_EPCIS_VERSION: EpcisVersion = "2.0";
 export const isSince = (version: EpcisVersion, since: EpcisVersion): boolean =>
   EPCIS_VERSIONS.indexOf(version) >= EPCIS_VERSIONS.indexOf(since);
 
+// True when the version has the value or field: from "since" on, before "removedIn"
+export const isInVersion = (
+  { since, removedIn }: { since?: EpcisVersion; removedIn?: EpcisVersion },
+  version: EpcisVersion,
+): boolean =>
+  (!since || isSince(version, since)) &&
+  !(removedIn && isSince(version, removedIn));
+
 // GS1 link of the live version has no number, every other version has one
 const gs1Url = (version: EpcisVersion, file: string): string => {
   const folder =
