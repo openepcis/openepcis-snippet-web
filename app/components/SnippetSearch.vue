@@ -131,20 +131,3 @@ function resetAll() {
   emit("select", undefined);
 }
 </script>
-
-<style scoped>
-/* Styling for highlighted text in em tags (from search results) */
-:deep(em) {
-  font-style: normal;
-  font-weight: bold;
-  background-color: #fef3c7;
-  color: #92400e;
-  padding: 0.125rem 0.25rem;
-  border-radius: 0.25rem;
-}
-
-.dark :deep(em) {
-  background-color: #451a03;
-  color: #fbbf24;
-}
-</style>
