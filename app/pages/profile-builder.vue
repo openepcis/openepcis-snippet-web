@@ -413,7 +413,9 @@ onMounted(async () => {
 });
 
 // All available EPCIS fields (loaded from external file)
-const allFields = ref<ProfileFieldConfig[]>(getEpcisFields());
+const allFields = ref<ProfileFieldConfig[]>(
+  getEpcisFields(DEFAULT_EPCIS_VERSION),
+);
 
 // Configured fields (fields that user has added)
 const configuredFields = ref<ProfileFieldConfig[]>([]);

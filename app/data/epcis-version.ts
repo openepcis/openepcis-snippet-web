@@ -1,4 +1,4 @@
-// Newest release of each version, as written in the GS1 links. Add a new version here
+// Newest release of each version, as written in the GS1 links. Add a new version at the end
 const RELEASES = {
   "2.0": "2.0.1",
   "2.1": "2.1.0",
@@ -8,6 +8,15 @@ export type EpcisVersion = keyof typeof RELEASES;
 
 // The live version. Change it to "2.1" once GS1 has released EPCIS 2.1
 export const DEFAULT_EPCIS_VERSION: EpcisVersion = "2.0";
+
+// True for the version "since" and every later one
+export const isSince = (
+  version: EpcisVersion,
+  since: EpcisVersion,
+): boolean => {
+  const versions = Object.keys(RELEASES);
+  return versions.indexOf(version) >= versions.indexOf(since);
+};
 
 // GS1 link of the live version has no number, every other version has one
 const gs1Url = (version: EpcisVersion, file: string): string => {

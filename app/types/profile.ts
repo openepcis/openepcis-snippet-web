@@ -1,8 +1,11 @@
 // TypeScript interfaces for EPCIS Profile Builder
+import type { EpcisVersion } from "~/data/epcis-version";
 
 export interface FieldOption {
   label: string;
   value: string;
+  // First EPCIS version with this value, empty when every version has it
+  since?: EpcisVersion;
 }
 
 // Field type discriminator
