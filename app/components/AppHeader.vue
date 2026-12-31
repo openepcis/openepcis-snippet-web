@@ -10,14 +10,17 @@
         title="Home"
         aria-label="Go to homepage"
       >
+        <!-- Light and dark logo, CSS shows the right one -->
         <img
-          :src="
-            colorMode.value == 'dark'
-              ? '/logo-white-circle.svg'
-              : '/logo-black-circle.svg'
-          "
-          alt="EPCIS Profile Builder Logo"
-          class="h-12 w-12 block transition-transform group-hover:scale-105"
+          src="/logo-black-circle.svg"
+          alt="EPCIS Profile Checker Logo"
+          class="h-12 w-12 dark:hidden transition-transform group-hover:scale-105"
+          draggable="false"
+        />
+        <img
+          src="/logo-white-circle.svg"
+          alt="EPCIS Profile Checker Logo"
+          class="h-12 w-12 hidden dark:block transition-transform group-hover:scale-105"
           draggable="false"
         />
 
@@ -70,8 +73,6 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
-
-const colorMode = useColorMode();
 
 const navItems = ref([
   {
