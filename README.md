@@ -80,7 +80,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. See the [Do
 
 ### Run from Source
 
-Requires [Node.js](https://nodejs.org/) 18+ and [pnpm](https://pnpm.io/).
+Requires [Node.js](https://nodejs.org/) 24.15+ and [pnpm](https://pnpm.io/).
 
 ```bash
 git clone https://github.com/openepcis/openepcis-snippet-web.git
