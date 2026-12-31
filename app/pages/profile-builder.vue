@@ -408,7 +408,6 @@ import type {
   ProfileExport,
   ExtensionConfig,
   ExtensionElement,
-  ExtensionNamespace,
   ContextListConfig,
   StringConstraintConfig,
 } from "~/types/profile";
@@ -1434,6 +1433,7 @@ const generateCertificationInfoSchema = (): unknown => {
 // Helper: Generate extension schema (userExtensions or ILMD)
 const generateExtensionSchema = (
   config: ExtensionConfig,
+  fieldId: string,
 ): {
   schema: unknown;
   properties?: Record<string, unknown>;
@@ -1445,11 +1445,9 @@ const generateExtensionSchema = (
 
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
+  const names = extensionNames(config, fieldId, epcisVersion.value);
 
-  const processElement = (
-    element: ExtensionElement,
-    namespaces: ExtensionNamespace[],
-  ): unknown => {
+  const processElement = (element: ExtensionElement): unknown => {
     let schema: Record<string, unknown>;
 
     switch (element.valueType) {
@@ -1487,12 +1485,8 @@ const generateExtensionSchema = (
           const itemRequired: string[] = [];
 
           element.arrayItemElements.forEach((itemEl) => {
-            const itemNs = namespaces.find((n) => n.id === itemEl.namespaceId);
-            const itemKey = extensionPropertyKey(
-              itemNs?.prefix || "ext",
-              itemEl.localName,
-            );
-            itemProps[itemKey] = processElement(itemEl, namespaces);
+            const itemKey = names[itemEl.id];
+            itemProps[itemKey] = processElement(itemEl);
             if (itemEl.isRequired) itemRequired.push(itemKey);
           });
 
@@ -1529,14 +1523,8 @@ const generateExtensionSchema = (
           const nestedRequired: string[] = [];
 
           element.nestedElements.forEach((nested) => {
-            const nestedNs = namespaces.find(
-              (n) => n.id === nested.namespaceId,
-            );
-            const nestedKey = extensionPropertyKey(
-              nestedNs?.prefix || "ext",
-              nested.localName,
-            );
-            nestedProps[nestedKey] = processElement(nested, namespaces);
+            const nestedKey = names[nested.id];
+            nestedProps[nestedKey] = processElement(nested);
             if (nested.isRequired) nestedRequired.push(nestedKey);
           });
 
@@ -1558,9 +1546,8 @@ const generateExtensionSchema = (
   };
 
   config.elements.forEach((element) => {
-    const ns = config.namespaces.find((n) => n.id === element.namespaceId);
-    const key = extensionPropertyKey(ns?.prefix || "ext", element.localName);
-    properties[key] = processElement(element, config.namespaces);
+    const key = names[element.id];
+    properties[key] = processElement(element);
     if (element.isRequired) required.push(key);
   });
 
@@ -1817,7 +1804,10 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
     }
     // Handle extension fields (userExtensions, ilmd)
     else if (field.fieldType === "extension" && field.extensionConfig) {
-      const extensionResult = generateExtensionSchema(field.extensionConfig);
+      const extensionResult = generateExtensionSchema(
+        field.extensionConfig,
+        field.id,
+      );
 
       if (field.extensionConfig.isIlmd) {
         // ILMD: Wrap in ilmd object
@@ -1918,7 +1908,10 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
         }
       } else if (field.fieldType === "extension" && field.extensionConfig) {
         // For error extensions - merge into errorDeclaration
-        const extensionResult = generateExtensionSchema(field.extensionConfig);
+        const extensionResult = generateExtensionSchema(
+          field.extensionConfig,
+          field.id,
+        );
         if (extensionResult.properties) {
           Object.assign(errorDeclarationProps, extensionResult.properties);
           if (extensionResult.required) {
@@ -2445,13 +2438,13 @@ const getFieldDisplayValues = (field: ProfileFieldConfig): string => {
     const namespaces = field.extensionConfig.namespaces
       .map((ns) => `${ns.prefix}: ${ns.uri}`)
       .join(", ");
+    const names = extensionNames(
+      field.extensionConfig,
+      field.id,
+      epcisVersion.value,
+    );
     const elements = field.extensionConfig.elements
-      .map((el) => {
-        const ns = field.extensionConfig!.namespaces.find(
-          (n) => n.id === el.namespaceId,
-        );
-        return extensionPropertyKey(ns?.prefix || "ext", el.localName);
-      })
+      .map((el) => names[el.id])
       .join(", ");
     return elements || namespaces || "No elements defined";
   }
@@ -2513,6 +2506,7 @@ const openEditModal = (field: ProfileFieldConfig) => {
           namespaces: [...field.extensionConfig.namespaces],
           elements: JSON.parse(JSON.stringify(field.extensionConfig.elements)),
           isIlmd: field.extensionConfig.isIlmd,
+          bareMasterDataNames: field.extensionConfig.bareMasterDataNames,
         }
       : undefined,
   };
@@ -2676,6 +2670,20 @@ const importProfile = async (event: Event) => {
     // Import the data
     epcisVersion.value = version;
     configuredFields.value = data.configuredFields;
+
+    // Older profiles have the names inside masterDataAvailableFor without prefix
+    if (!data.epcisVersion) {
+      for (const { id, extensionConfig } of configuredFields.value) {
+        if (
+          extensionConfig &&
+          Object.values(extensionNames(extensionConfig, id, version)).includes(
+            "gs1:masterDataAvailableFor",
+          )
+        ) {
+          extensionConfig.bareMasterDataNames = true;
+        }
+      }
+    }
     if (data.profileName) {
       profileName.value = data.profileName;
     }

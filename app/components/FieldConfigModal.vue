@@ -287,6 +287,8 @@
             <ExtensionConfigPanel
               :extension-config="extensionConfig"
               :is-ilmd="selectedFieldConfig?.extensionConfig?.isIlmd || false"
+              :field-id="selectedFieldConfig.id"
+              :epcis-version="epcisVersion"
               @update:extension-config="updateExtensionConfig"
             />
           </div>
@@ -1024,6 +1026,7 @@ watch(
           namespaces: [...(field.extensionConfig.namespaces || [])],
           elements: JSON.parse(JSON.stringify(field.extensionConfig.elements || [])),
           isIlmd: field.extensionConfig.isIlmd || false,
+          bareMasterDataNames: field.extensionConfig.bareMasterDataNames,
         };
       } else {
         extensionConfig.value = { mode: "specific", namespaces: [], elements: [], isIlmd: false };
@@ -1463,6 +1466,7 @@ const saveField = () => {
         namespaces: [...extensionConfig.value.namespaces],
         elements: JSON.parse(JSON.stringify(extensionConfig.value.elements)),
         isIlmd: extensionConfig.value.isIlmd,
+        bareMasterDataNames: extensionConfig.value.bareMasterDataNames,
       },
     };
     emit("save", field);

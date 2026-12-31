@@ -368,6 +368,9 @@ export interface ExtensionConfig {
 
   // Whether this is for ILMD (wrapped in ilmd object) vs direct user extensions
   isIlmd?: boolean;
+
+  // EPCIS 2.0 only: gs1 names inside masterDataAvailableFor have no prefix
+  bareMasterDataNames?: boolean;
 }
 
 // Configuration for @context field (document-level)
