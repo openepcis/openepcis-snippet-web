@@ -37,7 +37,7 @@
         <img src="public/profile-builder-light.svg" alt="Profile Builder" width="120">
       </picture><br>
       <b>Profile Builder</b><br>
-      <sub>Visually create JSON Schema profiles for EPCIS document and event validation</sub>
+      <sub>Visually create JSON Schema profiles for EPCIS 2.0 and 2.1 documents and events</sub>
     </td>
     <td align="center" width="33%">
       <picture>
@@ -119,6 +119,10 @@ app/
 ├── types/              # TypeScript interfaces
 └── utils/              # Utility functions
 ```
+
+### EPCIS Versions
+
+The supported EPCIS versions, the default version and the GS1 links are all set in `app/data/epcis-version.ts`.
 
 ## Tech Stack
 

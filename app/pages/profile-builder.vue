@@ -374,6 +374,7 @@ useSchemaOrg([
       "Visual JSON Schema profile builder",
       "EPCIS dimensions (What/When/Where/Why/How…)",
       "Document-level and event-level schemas",
+      `EPCIS versions: ${EPCIS_VERSIONS.join(", ")}`,
       "Import and export profiles as JSON",
     ],
     screenshot: `${site.url}/linkedin-banner.png`,

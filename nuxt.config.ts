@@ -1,5 +1,6 @@
 import pkg from "./package.json";
 import { defineNuxtConfig } from "nuxt/config";
+import { EPCIS_VERSIONS } from "./app/data/epcis-version";
 
 export default defineNuxtConfig({
   future: {
@@ -255,6 +256,7 @@ export default defineNuxtConfig({
         "Three tools: Profile Builder (build EPCIS JSON Schema profiles), Event Validator (validate EPCIS JSON/JSON-LD), Snippet Search (browse reusable JSON Schema  components).",
         "FAQ: What is the EPCIS Profile Checker? A free, open-source set of browser tools to build EPCIS JSON Schema profiles, validate EPCIS JSON/JSON-LD events, and search reusable schema snippets. All processing runs client-side.",
         "FAQ: Is my event data sent to a server? No. Validation and schema generation run entirely in your browser; no event data leaves your machine.",
+        `FAQ: Which EPCIS versions can I build profiles for? ${EPCIS_VERSIONS.join(", ")}. Choose the version in the Profile Builder.`,
         "FAQ: Which GS1 EPC identifier formats are supported? SGTIN, SSCC, GRAI, GDTI, LGTIN, SGLN, GSIN, and GINC, other EPCIS identifiers, in URN and GS1 Digital Link formats.",
         "Maintained by benelog GmbH & Co. KG, Germany.",
         "FAQ: Is it free and open-source? Yes, licensed under Apache 2.0.",
