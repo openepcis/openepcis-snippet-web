@@ -1,5 +1,8 @@
 <template>
   <div class="min-h-screen bg-background text-foreground p-4 md:p-6 space-y-6">
+    <!-- Heading for search engines and screen readers, takes no space -->
+    <h1 class="sr-only">EPCIS Profile Builder</h1>
+
     <!-- Hidden file input for import -->
     <input
       ref="fileInputRef"
@@ -13,8 +16,8 @@
     <div
       class="w-full flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:justify-between"
     >
-      <!-- Profile Name Input and Schema Target Toggle -->
-      <div class="flex items-center gap-4 flex-shrink-0">
+      <!-- Profile Name Input, EPCIS Version and Schema Target Toggle -->
+      <div class="flex flex-wrap items-center gap-4">
         <UInput
           v-model="profileName"
           placeholder="Profile name (optional)"
@@ -22,6 +25,23 @@
           size="sm"
           color="secondary"
         />
+
+        <!-- EPCIS Version Toggle -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-gray-500 dark:text-gray-400">EPCIS:</span>
+          <div class="inline-flex space-x-2">
+            <UButton
+              v-for="version in EPCIS_VERSIONS"
+              :key="version"
+              size="sm"
+              :color="epcisVersion === version ? 'secondary' : 'neutral'"
+              :variant="epcisVersion === version ? 'solid' : 'outline'"
+              @click="changeEpcisVersion(version)"
+            >
+              {{ version }}
+            </UButton>
+          </div>
+        </div>
 
         <!-- Schema Target Toggle -->
         <div class="flex items-center gap-2">
@@ -326,6 +346,7 @@
       :available-fields="modalAvailableFields"
       :configured-field-ids="configuredFieldIds"
       :editing-field="editingField"
+      :epcis-version="epcisVersion"
       @save="handleSaveField"
     />
   </div>
@@ -356,6 +377,7 @@ useSchemaOrg([
       "Visual JSON Schema profile builder",
       "EPCIS dimensions (What/When/Where/Why/How…)",
       "Document-level and event-level schemas",
+      `EPCIS versions: ${EPCIS_VERSIONS.join(", ")}`,
       "Import and export profiles as JSON",
     ],
     screenshot: `${site.url}/linkedin-banner.png`,
@@ -390,11 +412,20 @@ import type {
   ProfileExport,
   ExtensionConfig,
   ExtensionElement,
-  ExtensionNamespace,
   ContextListConfig,
   StringConstraintConfig,
 } from "~/types/profile";
 import { getEpcisFields } from "~/data/epcis-fields";
+import {
+  DEFAULT_EPCIS_VERSION,
+  EPCIS_VERSIONS,
+  epcisContextUrl,
+  epcisSchemaUrl,
+  isInVersion,
+  isSince,
+  type EpcisVersion,
+} from "~/data/epcis-version";
+import { reportFields } from "~/data/sensor-constants";
 import { useGitHubEpcIdentifiers } from "~/composables/useGitHubEpcIdentifiers";
 import { epcisDimensions } from "~/data/epcis-dimensions";
 
@@ -411,8 +442,11 @@ onMounted(async () => {
   await Promise.all([fetchIdentifiers(), fetchClassLevelIdentifiers()]);
 });
 
-// All available EPCIS fields (loaded from external file)
-const allFields = ref<ProfileFieldConfig[]>(getEpcisFields());
+// EPCIS version of the profile
+const epcisVersion = ref<EpcisVersion>(DEFAULT_EPCIS_VERSION);
+
+// All EPCIS fields of the chosen version (loaded from external file)
+const allFields = computed(() => getEpcisFields(epcisVersion.value));
 
 // Configured fields (fields that user has added)
 const configuredFields = ref<ProfileFieldConfig[]>([]);
@@ -1403,6 +1437,7 @@ const generateCertificationInfoSchema = (): unknown => {
 // Helper: Generate extension schema (userExtensions or ILMD)
 const generateExtensionSchema = (
   config: ExtensionConfig,
+  fieldId: string,
 ): {
   schema: unknown;
   properties?: Record<string, unknown>;
@@ -1414,11 +1449,9 @@ const generateExtensionSchema = (
 
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
+  const names = extensionNames(config, fieldId, epcisVersion.value);
 
-  const processElement = (
-    element: ExtensionElement,
-    namespaces: ExtensionNamespace[],
-  ): unknown => {
+  const processElement = (element: ExtensionElement): unknown => {
     let schema: Record<string, unknown>;
 
     switch (element.valueType) {
@@ -1456,12 +1489,8 @@ const generateExtensionSchema = (
           const itemRequired: string[] = [];
 
           element.arrayItemElements.forEach((itemEl) => {
-            const itemNs = namespaces.find((n) => n.id === itemEl.namespaceId);
-            const itemKey = extensionPropertyKey(
-              itemNs?.prefix || "ext",
-              itemEl.localName,
-            );
-            itemProps[itemKey] = processElement(itemEl, namespaces);
+            const itemKey = names[itemEl.id];
+            itemProps[itemKey] = processElement(itemEl);
             if (itemEl.isRequired) itemRequired.push(itemKey);
           });
 
@@ -1498,14 +1527,8 @@ const generateExtensionSchema = (
           const nestedRequired: string[] = [];
 
           element.nestedElements.forEach((nested) => {
-            const nestedNs = namespaces.find(
-              (n) => n.id === nested.namespaceId,
-            );
-            const nestedKey = extensionPropertyKey(
-              nestedNs?.prefix || "ext",
-              nested.localName,
-            );
-            nestedProps[nestedKey] = processElement(nested, namespaces);
+            const nestedKey = names[nested.id];
+            nestedProps[nestedKey] = processElement(nested);
             if (nested.isRequired) nestedRequired.push(nestedKey);
           });
 
@@ -1527,9 +1550,8 @@ const generateExtensionSchema = (
   };
 
   config.elements.forEach((element) => {
-    const ns = config.namespaces.find((n) => n.id === element.namespaceId);
-    const key = extensionPropertyKey(ns?.prefix || "ext", element.localName);
-    properties[key] = processElement(element, config.namespaces);
+    const key = names[element.id];
+    properties[key] = processElement(element);
     if (element.isRequired) required.push(key);
   });
 
@@ -1786,7 +1808,10 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
     }
     // Handle extension fields (userExtensions, ilmd)
     else if (field.fieldType === "extension" && field.extensionConfig) {
-      const extensionResult = generateExtensionSchema(field.extensionConfig);
+      const extensionResult = generateExtensionSchema(
+        field.extensionConfig,
+        field.id,
+      );
 
       if (field.extensionConfig.isIlmd) {
         // ILMD: Wrap in ilmd object
@@ -1887,7 +1912,10 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
         }
       } else if (field.fieldType === "extension" && field.extensionConfig) {
         // For error extensions - merge into errorDeclaration
-        const extensionResult = generateExtensionSchema(field.extensionConfig);
+        const extensionResult = generateExtensionSchema(
+          field.extensionConfig,
+          field.id,
+        );
         if (extensionResult.properties) {
           Object.assign(errorDeclarationProps, extensionResult.properties);
           if (extensionResult.required) {
@@ -1920,7 +1948,7 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
   // Build allOf array
   const allOfItems: Array<Record<string, unknown>> = [
     {
-      $ref: "https://ref.gs1.org/standards/epcis/epcis-json-schema.json",
+      $ref: epcisSchemaUrl(epcisVersion.value),
     },
   ];
 
@@ -1980,6 +2008,14 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
       }
     }
 
+    // From EPCIS 2.1 on, a document profile always checks the schemaVersion
+    if (isSince(epcisVersion.value, "2.1")) {
+      docProperties["schemaVersion"] = { const: epcisVersion.value };
+      if (!docRequired.includes("schemaVersion")) {
+        docRequired.push("schemaVersion");
+      }
+    }
+
     // Auto-inject @context constraints from extension namespaces if not explicitly configured
     if (extensionNamespaces.length > 0 && !docProperties["@context"]) {
       const autoContextConfig: ContextListConfig = {
@@ -2009,7 +2045,7 @@ const generatedSchema = computed<GeneratedJsonSchema>(() => {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       allOf: [
         {
-          $ref: "https://ref.gs1.org/standards/epcis/epcis-json-schema.json",
+          $ref: epcisSchemaUrl(epcisVersion.value),
         },
         {
           type: "object",
@@ -2406,13 +2442,13 @@ const getFieldDisplayValues = (field: ProfileFieldConfig): string => {
     const namespaces = field.extensionConfig.namespaces
       .map((ns) => `${ns.prefix}: ${ns.uri}`)
       .join(", ");
+    const names = extensionNames(
+      field.extensionConfig,
+      field.id,
+      epcisVersion.value,
+    );
     const elements = field.extensionConfig.elements
-      .map((el) => {
-        const ns = field.extensionConfig!.namespaces.find(
-          (n) => n.id === el.namespaceId,
-        );
-        return extensionPropertyKey(ns?.prefix || "ext", el.localName);
-      })
+      .map((el) => names[el.id])
       .join(", ");
     return elements || namespaces || "No elements defined";
   }
@@ -2474,6 +2510,7 @@ const openEditModal = (field: ProfileFieldConfig) => {
           namespaces: [...field.extensionConfig.namespaces],
           elements: JSON.parse(JSON.stringify(field.extensionConfig.elements)),
           isIlmd: field.extensionConfig.isIlmd,
+          bareMasterDataNames: field.extensionConfig.bareMasterDataNames,
         }
       : undefined,
   };
@@ -2501,6 +2538,84 @@ const removeField = (fieldId: string) => {
   );
 };
 
+// Removes the values that the chosen EPCIS version does not have and tells the user
+const removeUnknownValues = () => {
+  const removed = new Set<string>();
+
+  for (const field of configuredFields.value) {
+    const reportConfig = field.sensorElementConfig?.sensorReportConfig;
+    for (const f of reportFields) {
+      if (reportConfig?.[f.key] && !isInVersion(f, epcisVersion.value)) {
+        Object.assign(reportConfig, { [f.key]: false });
+        removed.add(`sensorReport: ${f.fieldName}`);
+      }
+    }
+
+    const options = allFields.value.find((f) => f.id === field.id)?.options;
+    if (!options?.length) continue;
+
+    const keepKnown = (values: string[] = []) =>
+      values.filter((value) => {
+        const known = options.some((option) => option.value === value);
+        if (!known) removed.add(`${field.label}: ${value}`);
+        return known;
+      });
+
+    field.options = options;
+    field.selectedValues = keepKnown(field.selectedValues);
+
+    const { enumConfig, persistentDispositionConfig } = field;
+    const typeConfig = field.bizTransactionConfig ?? field.sourceDestListConfig;
+    if (enumConfig) {
+      enumConfig.selectedValues = keepKnown(enumConfig.selectedValues);
+    }
+    if (typeConfig) {
+      typeConfig.selectedTypes = keepKnown(typeConfig.selectedTypes);
+    }
+    if (persistentDispositionConfig) {
+      persistentDispositionConfig.setSelectedValues = keepKnown(
+        persistentDispositionConfig.setSelectedValues,
+      );
+      persistentDispositionConfig.unsetSelectedValues = keepKnown(
+        persistentDispositionConfig.unsetSelectedValues,
+      );
+    }
+  }
+
+  if (removed.size > 0) {
+    toast.add({
+      title: `Removed, not part of EPCIS ${epcisVersion.value}`,
+      description: [...removed].join(", "),
+      color: "warning",
+      duration: 15000,
+    });
+  }
+};
+
+const changeEpcisVersion = (version: EpcisVersion) => {
+  const oldVersion = epcisVersion.value;
+  const oldContextUrl = epcisContextUrl(oldVersion);
+  epcisVersion.value = version;
+
+  // The GS1 context link and the schemaVersion follow the version
+  for (const field of configuredFields.value) {
+    const { contextListConfig, stringConstraintConfig } = field;
+    if (
+      field.schemaKey === "schemaVersion" &&
+      stringConstraintConfig?.exactValue === oldVersion
+    ) {
+      stringConstraintConfig.exactValue = version;
+    }
+    if (contextListConfig) {
+      contextListConfig.requiredContexts =
+        contextListConfig.requiredContexts.map((uri) =>
+          uri === oldContextUrl ? epcisContextUrl(version) : uri,
+        );
+    }
+  }
+  removeUnknownValues();
+};
+
 const resetAll = () => {
   configuredFields.value = [];
   profileName.value = "";
@@ -2512,6 +2627,7 @@ const exportProfile = () => {
   const exportData: ProfileExport = {
     version: "1.0.0",
     exportedAt: new Date().toISOString(),
+    epcisVersion: epcisVersion.value,
     profileName: profileName.value || undefined,
     configuredFields: configuredFields.value,
   };
@@ -2549,8 +2665,29 @@ const importProfile = async (event: Event) => {
       throw new Error("Invalid profile format");
     }
 
+    // Profiles saved before EPCIS 2.1 have no version, they are 2.0
+    const version = data.epcisVersion ?? "2.0";
+    if (!EPCIS_VERSIONS.includes(version)) {
+      throw new Error("Unknown EPCIS version");
+    }
+
     // Import the data
+    epcisVersion.value = version;
     configuredFields.value = data.configuredFields;
+
+    // Older profiles have the names inside masterDataAvailableFor without prefix
+    if (!data.epcisVersion) {
+      for (const { id, extensionConfig } of configuredFields.value) {
+        if (
+          extensionConfig &&
+          Object.values(extensionNames(extensionConfig, id, version)).includes(
+            "gs1:masterDataAvailableFor",
+          )
+        ) {
+          extensionConfig.bareMasterDataNames = true;
+        }
+      }
+    }
     if (data.profileName) {
       profileName.value = data.profileName;
     }
@@ -2564,6 +2701,7 @@ const importProfile = async (event: Event) => {
       description: `Successfully imported ${data.configuredFields.length} field${data.configuredFields.length !== 1 ? "s" : ""}`,
       color: "success",
     });
+    removeUnknownValues();
   } catch (error) {
     toast.add({
       title: "Import Failed",

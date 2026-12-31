@@ -1,5 +1,8 @@
 <template>
   <div class="min-h-screen bg-background text-foreground p-4 md:p-6">
+    <!-- Heading for search engines and screen readers, takes no space -->
+    <h1 class="sr-only">EPCIS Snippet Search</h1>
+
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
       <!-- Search Panel -->
       <div class="lg:col-span-1">

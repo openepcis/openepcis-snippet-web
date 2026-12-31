@@ -354,7 +354,7 @@
         </p>
         <div class="space-y-2">
           <div
-            v-for="field in reportFields"
+            v-for="field in versionReportFields"
             :key="field.key"
             class="rounded-md border transition-colors"
             :class="
@@ -1203,6 +1203,7 @@ import {
   metadataFields,
   reportFields,
 } from "~/data/sensor-constants";
+import { isInVersion, type EpcisVersion } from "~/data/epcis-version";
 
 // ============================================
 // Props & Emits
@@ -1210,6 +1211,7 @@ import {
 
 const props = defineProps<{
   sensorElementConfig: SensorElementConfig;
+  epcisVersion: EpcisVersion;
 }>();
 
 const emit = defineEmits<{
@@ -1330,9 +1332,16 @@ const countMetadataFields = computed(
   () => metadataFields.filter((f) => localMetadataConfig.value[f.key]).length,
 );
 
+// Report fields of the chosen EPCIS version
+const versionReportFields = computed(() =>
+  reportFields.filter((f) => isInVersion(f, props.epcisVersion)),
+);
+
 // Count of enabled report fields (for section header)
 const countReportFields = computed(
-  () => reportFields.filter((f) => localReportConfig.value[f.key]).length,
+  () =>
+    versionReportFields.value.filter((f) => localReportConfig.value[f.key])
+      .length,
 );
 
 // Filtered measurement types based on search

@@ -50,14 +50,14 @@
           >
             <h4
               class="font-medium text-gray-900 dark:text-gray-100 text-sm"
-              v-html="suggestion.highlight?.title || suggestion.title"
-            />
+            >
+              {{ suggestion.title }}
+            </h4>
             <p
               class="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2"
-              v-html="
-                suggestion.highlight?.description || suggestion.description
-              "
-            />
+            >
+              {{ suggestion.description }}
+            </p>
           </div>
         </div>
       </div>
@@ -131,20 +131,3 @@ function resetAll() {
   emit("select", undefined);
 }
 </script>
-
-<style scoped>
-/* Styling for highlighted text in em tags (from search results) */
-:deep(em) {
-  font-style: normal;
-  font-weight: bold;
-  background-color: #fef3c7;
-  color: #92400e;
-  padding: 0.125rem 0.25rem;
-  border-radius: 0.25rem;
-}
-
-.dark :deep(em) {
-  background-color: #451a03;
-  color: #fbbf24;
-}
-</style>

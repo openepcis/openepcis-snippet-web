@@ -1,5 +1,8 @@
 <template>
   <div class="min-h-screen bg-background text-foreground p-6 space-y-6">
+    <!-- Heading for search engines and screen readers, takes no space -->
+    <h1 class="sr-only">EPCIS Event Validator</h1>
+
     <!-- Schema profile selector -->
     <div class="flex flex-wrap gap-4 items-center">
       <USelectMenu

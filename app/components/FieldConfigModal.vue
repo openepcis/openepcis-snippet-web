@@ -179,6 +179,7 @@
           <div v-else-if="isSensorElementField">
             <SensorElementConfigPanel
               :sensor-element-config="sensorElementConfig"
+              :epcis-version="epcisVersion"
               @update:sensor-element-config="updateSensorElementConfig"
             />
           </div>
@@ -266,6 +267,7 @@
           <div v-else-if="isContextListField">
             <ContextListConfigPanel
               :context-list-config="contextListConfig"
+              :epcis-version="epcisVersion"
               @update:context-list-config="updateContextListConfig"
             />
           </div>
@@ -275,6 +277,7 @@
             <StringConstraintConfigPanel
               :string-constraint-config="stringConstraintConfig"
               :field-schema-key="selectedFieldConfig?.schemaKey"
+              :epcis-version="epcisVersion"
               @update:string-constraint-config="updateStringConstraintConfig"
             />
           </div>
@@ -284,6 +287,8 @@
             <ExtensionConfigPanel
               :extension-config="extensionConfig"
               :is-ilmd="selectedFieldConfig?.extensionConfig?.isIlmd || false"
+              :field-id="selectedFieldConfig.id"
+              :epcis-version="epcisVersion"
               @update:extension-config="updateExtensionConfig"
             />
           </div>
@@ -424,6 +429,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
+import type { EpcisVersion } from "~/data/epcis-version";
 import type { ProfileFieldConfig, LocationConfig, EnumOrCustomConfig, BizTransactionListConfig, SourceDestListConfig, PersistentDispositionConfig, UriFieldConfig, UriArrayConfig, QuantityListConfig, EpcListFieldConfig, SingleEpcFieldConfig, SensorElementConfig, ExtensionConfig, ContextListConfig, StringConstraintConfig } from "~/types/profile";
 
 // Props
@@ -432,6 +438,7 @@ const props = defineProps<{
   availableFields: ProfileFieldConfig[];
   configuredFieldIds: string[];
   editingField?: ProfileFieldConfig | null;
+  epcisVersion: EpcisVersion;
 }>();
 
 // Emits
@@ -1019,6 +1026,7 @@ watch(
           namespaces: [...(field.extensionConfig.namespaces || [])],
           elements: JSON.parse(JSON.stringify(field.extensionConfig.elements || [])),
           isIlmd: field.extensionConfig.isIlmd || false,
+          bareMasterDataNames: field.extensionConfig.bareMasterDataNames,
         };
       } else {
         extensionConfig.value = { mode: "specific", namespaces: [], elements: [], isIlmd: false };
@@ -1458,6 +1466,7 @@ const saveField = () => {
         namespaces: [...extensionConfig.value.namespaces],
         elements: JSON.parse(JSON.stringify(extensionConfig.value.elements)),
         isIlmd: extensionConfig.value.isIlmd,
+        bareMasterDataNames: extensionConfig.value.bareMasterDataNames,
       },
     };
     emit("save", field);

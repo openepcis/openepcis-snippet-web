@@ -240,7 +240,7 @@
           v-for="element in localElements"
           :key="element.id"
           :element="element"
-          :namespaces="localNamespaces"
+          :names="names"
           :depth="0"
           @remove="removeElement"
           @add-nested="openAddElementModal($event, 'nested')"
@@ -260,6 +260,23 @@
       </div>
     </div>
 
+    <!-- Names without prefix, EPCIS 2.0 only -->
+    <label v-if="canChooseBareNames" class="flex items-start gap-2 text-sm">
+      <input
+        v-model="bareMasterDataNames"
+        type="checkbox"
+        class="mt-0.5 rounded border-gray-300 dark:border-gray-600"
+        @change="emitUpdate"
+      />
+      <span class="text-gray-700 dark:text-gray-300">
+        Names inside masterDataAvailableFor without "gs1:"
+        <span class="block text-xs text-gray-500 dark:text-gray-400">
+          Only for documents with an extra context that defines these names, for
+          example the GS1 EUDR standard.
+        </span>
+      </span>
+    </label>
+
     <!-- Add/Edit Element Modal -->
     <UModal v-model:open="showElementModal" :title="elementModalTitle">
       <template #body>
@@ -276,7 +293,7 @@
             }}
             to:
             <span class="font-mono font-medium">{{
-              getFullElementName(elementModalContext.parentId)
+              names[elementModalContext.parentId]
             }}</span>
           </p>
 
@@ -559,12 +576,15 @@ import type {
   ExtensionElement,
   ExtensionValueType,
 } from "~/types/profile";
+import { isSince, type EpcisVersion } from "~/data/epcis-version";
 import ExtensionElementTree from "~/components/ExtensionElementTree.vue";
 
 // Props
 const props = defineProps<{
   extensionConfig: ExtensionConfig;
   isIlmd: boolean;
+  fieldId: string;
+  epcisVersion: EpcisVersion;
 }>();
 
 // Emits
@@ -609,6 +629,31 @@ const localNamespaces = ref<ExtensionNamespace[]>([
 ]);
 const localElements = ref<ExtensionElement[]>(
   JSON.parse(JSON.stringify(props.extensionConfig?.elements || [])),
+);
+
+const bareMasterDataNames = ref(
+  props.extensionConfig?.bareMasterDataNames ?? false,
+);
+
+// Full names of all elements for the chosen EPCIS version
+const names = computed(() =>
+  extensionNames(
+    {
+      mode: selectedMode,
+      namespaces: localNamespaces.value,
+      elements: localElements.value,
+      bareMasterDataNames: bareMasterDataNames.value,
+    },
+    props.fieldId,
+    props.epcisVersion,
+  ),
+);
+
+// From EPCIS 2.1 on, these names never have a prefix, so there is no choice
+const canChooseBareNames = computed(
+  () =>
+    !isSince(props.epcisVersion, "2.1") &&
+    Object.values(names.value).includes("gs1:masterDataAvailableFor"),
 );
 
 // Namespace form state
@@ -759,29 +804,6 @@ const openAddElementModal = (
   showElementModal.value = true;
 };
 
-const getFullElementName = (elementId: string): string => {
-  const findElement = (
-    elements: ExtensionElement[],
-  ): ExtensionElement | null => {
-    for (const el of elements) {
-      if (el.id === elementId) return el;
-      if (el.nestedElements) {
-        const found = findElement(el.nestedElements);
-        if (found) return found;
-      }
-      if (el.arrayItemElements) {
-        const found = findElement(el.arrayItemElements);
-        if (found) return found;
-      }
-    }
-    return null;
-  };
-  const element = findElement(localElements.value);
-  if (!element) return "";
-  const ns = localNamespaces.value.find((n) => n.id === element.namespaceId);
-  return extensionPropertyKey(ns?.prefix || "ext", element.localName);
-};
-
 const saveElement = () => {
   if (!elementForm.value.namespaceId || !elementForm.value.localName) return;
 
@@ -920,13 +942,7 @@ const generatePreviewSchema = () => {
           const itemProps: Record<string, unknown> = {};
           const itemRequired: string[] = [];
           element.arrayItemElements.forEach((itemEl) => {
-            const itemNs = localNamespaces.value.find(
-              (n) => n.id === itemEl.namespaceId,
-            );
-            const itemKey = extensionPropertyKey(
-              itemNs?.prefix || "ext",
-              itemEl.localName,
-            );
+            const itemKey = names.value[itemEl.id];
             itemProps[itemKey] = processElement(itemEl);
             if (itemEl.isRequired) itemRequired.push(itemKey);
           });
@@ -961,13 +977,7 @@ const generatePreviewSchema = () => {
           const nestedProps: Record<string, unknown> = {};
           const nestedRequired: string[] = [];
           element.nestedElements.forEach((nested) => {
-            const nestedNs = localNamespaces.value.find(
-              (n) => n.id === nested.namespaceId,
-            );
-            const nestedKey = extensionPropertyKey(
-              nestedNs?.prefix || "ext",
-              nested.localName,
-            );
+            const nestedKey = names.value[nested.id];
             nestedProps[nestedKey] = processElement(nested);
             if (nested.isRequired) nestedRequired.push(nestedKey);
           });
@@ -988,8 +998,7 @@ const generatePreviewSchema = () => {
   };
 
   localElements.value.forEach((element) => {
-    const ns = localNamespaces.value.find((n) => n.id === element.namespaceId);
-    const key = extensionPropertyKey(ns?.prefix || "ext", element.localName);
+    const key = names.value[element.id];
     properties[key] = processElement(element);
     if (element.isRequired) required.push(key);
   });
@@ -1009,6 +1018,7 @@ const emitUpdate = () => {
     namespaces: [...localNamespaces.value],
     elements: JSON.parse(JSON.stringify(localElements.value)),
     isIlmd: props.isIlmd,
+    bareMasterDataNames: bareMasterDataNames.value,
   });
 };
 
@@ -1021,6 +1031,7 @@ watch(
       localElements.value = JSON.parse(
         JSON.stringify(newConfig.elements || []),
       );
+      bareMasterDataNames.value = newConfig.bareMasterDataNames ?? false;
     }
   },
   { deep: true },

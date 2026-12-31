@@ -1,8 +1,11 @@
 // TypeScript interfaces for EPCIS Profile Builder
+import type { EpcisVersion } from "~/data/epcis-version";
 
 export interface FieldOption {
   label: string;
   value: string;
+  // First EPCIS version with this value, empty when every version has it
+  since?: EpcisVersion;
 }
 
 // Field type discriminator
@@ -365,6 +368,9 @@ export interface ExtensionConfig {
 
   // Whether this is for ILMD (wrapped in ilmd object) vs direct user extensions
   isIlmd?: boolean;
+
+  // EPCIS 2.0 only: gs1 names inside masterDataAvailableFor have no prefix
+  bareMasterDataNames?: boolean;
 }
 
 // Configuration for @context field (document-level)
@@ -440,6 +446,7 @@ export interface GeneratedJsonSchema {
 export interface ProfileExport {
   version: string; // Format version for future compatibility
   exportedAt: string; // ISO 8601 timestamp
+  epcisVersion?: EpcisVersion; // Missing in profiles saved before EPCIS 2.1
   profileName?: string; // Optional profile name
   configuredFields: ProfileFieldConfig[]; // All user-configured fields
   importedSchemas?: Array<{

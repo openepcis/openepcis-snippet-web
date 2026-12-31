@@ -18,7 +18,7 @@
         <span
           class="font-mono font-medium text-sm text-gray-900 dark:text-gray-100 truncate"
         >
-          {{ getFullName() }}
+          {{ names[element.id] }}
         </span>
 
         <!-- Badges -->
@@ -99,7 +99,7 @@
         v-for="nested in element.nestedElements"
         :key="nested.id"
         :element="nested"
-        :namespaces="namespaces"
+        :names="names"
         :depth="depth + 1"
         @remove="$emit('remove', $event)"
         @add-nested="$emit('add-nested', $event)"
@@ -124,7 +124,7 @@
         v-for="itemEl in element.arrayItemElements"
         :key="itemEl.id"
         :element="itemEl"
-        :namespaces="namespaces"
+        :names="names"
         :depth="depth + 1"
         @remove="$emit('remove', $event)"
         @add-nested="$emit('add-nested', $event)"
@@ -174,20 +174,16 @@
 </template>
 
 <script setup lang="ts">
-import type {
-  ExtensionElement,
-  ExtensionNamespace,
-  ExtensionValueType,
-} from "~/types/profile";
+import type { ExtensionElement, ExtensionValueType } from "~/types/profile";
 
 // Required for recursive component in Vue 3 <script setup>
 defineOptions({
   name: "ExtensionElementTree",
 });
 
-const props = defineProps<{
+defineProps<{
   element: ExtensionElement;
-  namespaces: ExtensionNamespace[];
+  names: Record<string, string>;
   depth: number;
 }>();
 
@@ -196,11 +192,6 @@ defineEmits<{
   (e: "add-nested", parentId: string): void;
   (e: "add-array-item", parentId: string): void;
 }>();
-
-const getFullName = (): string => {
-  const ns = props.namespaces.find((n) => n.id === props.element.namespaceId);
-  return extensionPropertyKey(ns?.prefix || "ext", props.element.localName);
-};
 
 const getTypeIcon = (type: ExtensionValueType): string => {
   switch (type) {
