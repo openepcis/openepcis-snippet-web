@@ -23,9 +23,6 @@ useSeoMeta({
   ogImageAlt:
     "EPCIS Profile Checker — build, validate, and search EPCIS profiles",
   ogLocale: "en_US",
-  ogTitle: "EPCIS Profile Checker",
-  ogDescription:
-    "Build, validate, and search EPCIS profiles in your browser. Free and open-source.",
   // X needs this tag for the large picture, it reads the rest from the og tags
   twitterCard: "summary_large_image",
 });

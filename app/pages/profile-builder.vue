@@ -1,5 +1,8 @@
 <template>
   <div class="min-h-screen bg-background text-foreground p-4 md:p-6 space-y-6">
+    <!-- Heading for search engines and screen readers, takes no space -->
+    <h1 class="sr-only">EPCIS Profile Builder</h1>
+
     <!-- Hidden file input for import -->
     <input
       ref="fileInputRef"
